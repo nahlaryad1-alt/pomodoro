@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>مؤقت الدراسة بومودورو</title>
+<meta name="claude:search" content="مؤقت دراسة بالعربية بطريقة بومودورو: 25 دقيقة تركيز ثم 5 دقائق راحة، مع عداد للجلسات التي أنهيتها اليوم. فيه دائرة تقدم وأزرار بدء وإيقاف وإعادة وتخطي. يشبه Pomodoro timer.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
+<style>
+:root{--bg:#f6f3f0;--card:#fff;--ink:#2a1f1c;--mute:#7a6a65;--line:#e3dad5;--focus:#c2412d;--rest:#1f7a6d;--on:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1a1514;--card:#251e1c;--ink:#f1e8e4;--mute:#a8978f;--line:#3a2f2c;--focus:#ff7a63;--rest:#4fc3b0;--on:#1a1514}}
+:root[data-theme="dark"]{--bg:#1a1514;--card:#251e1c;--ink:#f1e8e4;--mute:#a8978f;--line:#3a2f2c;--focus:#ff7a63;--rest:#4fc3b0;--on:#1a1514}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 "IBM Plex Sans Arabic",Tahoma,Arial,sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:440px;padding:28px 16px 48px;text-align:center}
+h1{font-size:1.4rem;margin:0 0 18px}
+.tabs{display:flex;gap:8px;justify-content:center;margin-bottom:20px}
+.tab{padding:6px 16px;border-radius:99px;border:1px solid var(--line);background:none;color:var(--mute);font:inherit;cursor:pointer}
+.tab.on{background:var(--c);border-color:var(--c);color:var(--on)}
+.ring{position:relative;width:260px;height:260px;margin:0 auto 22px}
+.ring svg{width:100%;height:100%;transform:rotate(90deg) scaleX(-1)}
+.ring circle{fill:none;stroke-width:10}
+.bg{stroke:var(--line)}
+.fg{stroke:var(--c);stroke-linecap:round;transition:stroke-dashoffset .4s linear}
+.time{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.time b{font-size:3.4rem;font-weight:700;font-variant-numeric:tabular-nums;direction:ltr}
+.time span{color:var(--mute)}
+.btns{display:flex;gap:10px;justify-content:center}
+button.main{background:var(--c);border:1px solid var(--c);color:var(--on);font:inherit;font-weight:500;padding:10px 32px;border-radius:8px;cursor:pointer}
+button.sec{background:none;border:1px solid var(--line);color:var(--ink);font:inherit;padding:10px 18px;border-radius:8px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:26px}
+.count{font-size:2.4rem;font-weight:700;color:var(--c);line-height:1.2}
+.set{display:flex;gap:12px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+.set label{font-size:.85rem;color:var(--mute)}
+.set input{width:70px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 8px;margin-right:6px}
+</style>
+</head>
+<body>
+<main id="app" style="--c:var(--focus)">
+  <h1>🍅 مؤقت الدراسة</h1>
+  <div class="tabs">
+    <button class="tab on" id="tFocus" type="button">دراسة</button>
+    <button class="tab" id="tRest" type="button">راحة</button>
+  </div>
+  <div class="ring">
+    <svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle class="fg" id="fg" cx="60" cy="60" r="54"/></svg>
+    <div class="time"><b id="clock">25:00</b><span id="label">وقت الدراسة</span></div>
+  </div>
+  <div class="btns">
+    <button class="main" id="go" type="button">ابدأ</button>
+    <button class="sec" id="reset" type="button">إعادة</button>
+    <button class="sec" id="skip" type="button">تخطي</button>
+  </div>
+  <section class="panel" aria-live="polite">
+    <div class="count" id="count">0</div>
+    <div>جلسات دراسة أنهيتها اليوم</div>
+    <div class="set">
+      <label>دقائق الدراسة<input id="fm" type="number" min="1" max="120" value="25"></label>
+      <label>دقائق الراحة<input id="rm" type="number" min="1" max="60" value="5"></label>
+    </div>
+  </section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const C=2*Math.PI*54;$("fg").style.strokeDasharray=C;
+const today=()=>new Date().toLocaleDateString("en-CA");
+let done=0;
+try{const s=JSON.parse(localStorage.getItem("pomo")||"{}");if(s.d===today())done=s.n||0}catch(e){}
+const saveCount=()=>{try{localStorage.setItem("pomo",JSON.stringify({d:today(),n:done}))}catch(e){}};
+let mode="focus",total=0,left=0,running=false,endAt=0,tick=null;
+const mins=()=>Math.max(1,parseInt($(mode==="focus"?"fm":"rm").value)||1)*60;
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)();
+  [0,.25,.5].forEach(t=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;o.connect(g);g.connect(a.destination);
+  g.gain.setValueAtTime(.2,a.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+t+.2);o.start(a.currentTime+t);o.stop(a.currentTime+t+.2)})}catch(e){}}
+function draw(){
+  const m=Math.floor(left/60),s=left%60,txt=String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");
+  $("clock").textContent=txt;document.title=(running?txt+" · ":"")+"مؤقت الدراسة";
+  $("fg").style.strokeDashoffset=C*(1-left/total);
+  $("count").textContent=done;
+}
+function setMode(m){
+  stop();mode=m;total=left=mins();
+  $("app").style.setProperty("--c",m==="focus"?"var(--focus)":"var(--rest)");
+  $("tFocus").classList.toggle("on",m==="focus");$("tRest").classList.toggle("on",m==="rest");
+  $("label").textContent=m==="focus"?"وقت الدراسة":"وقت الراحة";draw();
+}
+function stop(){running=false;clearInterval(tick);$("go").textContent="ابدأ"}
+function finish(){
+  stop();beep();
+  if(mode==="focus"){done++;saveCount()}
+  setMode(mode==="focus"?"rest":"focus");
+}
+function loop(){left=Math.max(0,Math.round((endAt-Date.now())/1000));draw();if(left<=0)finish()}
+$("go").onclick=()=>{
+  if(running){stop();draw();return}
+  running=true;endAt=Date.now()+left*1000;$("go").textContent="إيقاف مؤقت";
+  clearInterval(tick);tick=setInterval(loop,250);draw();
+};
+$("reset").onclick=()=>setMode(mode);
+$("skip").onclick=()=>setMode(mode==="focus"?"rest":"focus");
+$("tFocus").onclick=()=>setMode("focus");
+$("tRest").onclick=()=>setMode("rest");
+["fm","rm"].forEach(k=>$(k).addEventListener("change",()=>{if(!running)setMode(mode)}));
+setMode("focus");
+</script>
+</body>
+</html>
